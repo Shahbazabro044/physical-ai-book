@@ -1,0 +1,328 @@
+openapi: 3.1.0
+info:
+  title: Physical AI Platform - Chat API
+  version: 1.0.0
+  description: |
+    RAG-powered chatbot API for Physical AI & Humanoid Robotics educational platform.
+    Provides context-aware responses based on course content.
+
+servers:
+  - url: https://api.phusical-ai.vercel.app
+    description: Production (Vercel)
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: Chat
+    description: Chatbot conversation endpoints
+  - name: Session
+    description: Chat session management
+
+paths:
+  /api/v1/chat/message:
+    post:
+      summary: Send message to chatbot
+      description: |
+        Submit a user query and receive AI-generated response.
+        Includes context from current chapter and conversation history.
+      tags:
+        - Chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatMessageRequest'
+            examples:
+              simple_query:
+                summary: Simple question
+                value:
+                  sessionId: "550e8400-e29b-41d4-a716-446655440000"
+                  message: "What is ROS 2?"
+                  chapterContext: "module-01-ros2/chapter-01-introduction"
+              context_query:
+                summary: Query with selected text
+                value:
+                  sessionId: "550e8400-e29b-41d4-a716-446655440000"
+                  message: "Explain this in simple terms"
+                  chapterContext: "module-01-ros2/chapter-03-nodes"
+                  selectedText: "A ROS 2 node is a modular unit of computation that performs a specific task within a robotic system."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessageResponse'
+              examples:
+                success:
+                  value:
+                    messageId: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                    sessionId: "550e8400-e29b-41d4-a716-446655440000"
+                    response: "ROS 2 (Robot Operating System 2) is a flexible framework for writing robot software. It provides services like hardware abstraction, device drivers, message-passing between processes, and package management."
+                    chapterReferences:
+                      - chapterId: "module-01-ros2/chapter-01-introduction"
+                        title: "Introduction to ROS 2"
+                        relevance: 0.95
+                    modelUsed: "gpt-4-turbo"
+                    tokensUsed: 245
+                    timestamp: "2026-02-09T12:34:56Z"
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/chat/history/{sessionId}:
+    get:
+      summary: Get chat history
+      description: Retrieve conversation history for a session
+      tags:
+        - Chat
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Session UUID
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 50
+          description: Number of messages to retrieve
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatHistoryResponse'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/chat/session:
+    post:
+      summary: Create new chat session
+      description: Initialize a new conversation session
+      tags:
+        - Session
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+                  description: User ID (optional, for authenticated users)
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSessionResponse'
+
+components:
+  schemas:
+    ChatMessageRequest:
+      type: object
+      required:
+        - sessionId
+        - message
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+          description: Conversation session UUID
+        message:
+          type: string
+          minLength: 1
+          maxLength: 10000
+          description: User's query text
+          example: "How do ROS 2 nodes communicate?"
+        chapterContext:
+          type: string
+          nullable: true
+          description: Current chapter ID for context-aware responses
+          example: "module-01-ros2/chapter-03-nodes"
+        moduleContext:
+          type: string
+          nullable: true
+          description: Current module ID
+          example: "module-01-ros2"
+        selectedText:
+          type: string
+          nullable: true
+          description: Highlighted text for "Ask AI about this" feature
+          maxLength: 5000
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+          description: User ID (if authenticated)
+
+    ChatMessageResponse:
+      type: object
+      required:
+        - messageId
+        - sessionId
+        - response
+        - timestamp
+      properties:
+        messageId:
+          type: string
+          format: uuid
+          description: Unique message ID
+        sessionId:
+          type: string
+          format: uuid
+          description: Session UUID
+        response:
+          type: string
+          description: AI-generated response text
+        chapterReferences:
+          type: array
+          description: Relevant chapters referenced in response
+          items:
+            $ref: '#/components/schemas/ChapterReference'
+        modelUsed:
+          type: string
+          enum: [gpt-4-turbo, gpt-3.5-turbo]
+          description: Model used for generation
+        tokensUsed:
+          type: integer
+          description: Total tokens consumed (input + output)
+        timestamp:
+          type: string
+          format: date-time
+          description: Response timestamp
+
+    ChapterReference:
+      type: object
+      required:
+        - chapterId
+        - title
+        - relevance
+      properties:
+        chapterId:
+          type: string
+          description: Chapter full path
+          example: "module-01-ros2/chapter-01-introduction"
+        title:
+          type: string
+          description: Chapter title
+        relevance:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Relevance score (0-1)
+
+    ChatHistoryResponse:
+      type: object
+      required:
+        - sessionId
+        - messages
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoricalMessage'
+
+    HistoricalMessage:
+      type: object
+      required:
+        - id
+        - role
+        - content
+        - timestamp
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [user, assistant, system]
+        content:
+          type: string
+        chapterContext:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    ChatSessionResponse:
+      type: object
+      required:
+        - sessionId
+        - createdAt
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error type
+          example: "ValidationError"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Message cannot be empty"
+        details:
+          type: object
+          nullable: true
+          description: Additional error context
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from better-auth (optional, for authenticated users)
+
+security:
+  - BearerAuth: []
+  - {}  # Allow anonymous access

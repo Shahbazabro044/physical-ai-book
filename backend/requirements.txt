@@ -1,0 +1,22 @@
+# FastAPI Backend
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# LlamaIndex for RAG
+llama-index>=0.10.0
+llama-index-vector-stores-qdrant>=0.1.0
+llama-index-llms-openai>=0.1.0
+llama-index-embeddings-openai>=0.1.0
+
+# Vector Database
+qdrant-client>=1.7.0
+
+# Utilities
+uuid6>=2024.1.12
+aiofiles>=23.2.1
+
+# CORS and HTTP
+httpx>=0.26.0

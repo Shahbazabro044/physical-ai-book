@@ -1,0 +1,499 @@
+openapi: 3.1.0
+info:
+  title: Physical AI Platform - Authentication API
+  version: 1.0.0
+  description: |
+    User authentication and profile management API using better-auth.
+    Supports OAuth (Google, GitHub) and email/password authentication.
+
+servers:
+  - url: https://api.phusical-ai.vercel.app
+    description: Production (Vercel)
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: Auth
+    description: Authentication endpoints
+  - name: User
+    description: User profile management
+  - name: Preferences
+    description: User preferences and settings
+
+paths:
+  /api/v1/auth/session:
+    get:
+      summary: Get current session
+      description: Retrieve authenticated user session
+      tags:
+        - Auth
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Session retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      summary: Logout user
+      description: Invalidate current session
+      tags:
+        - Auth
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+
+  /api/v1/user/profile:
+    get:
+      summary: Get user profile
+      description: Retrieve authenticated user's profile
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+
+    patch:
+      summary: Update user profile
+      description: Update user's profile information
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+
+  /api/v1/user/onboarding:
+    post:
+      summary: Complete onboarding
+      description: Submit onboarding questionnaire responses
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardingRequest'
+      responses:
+        '200':
+          description: Onboarding completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+
+  /api/v1/user/preferences:
+    get:
+      summary: Get user preferences
+      description: Retrieve user's preferences and settings
+      tags:
+        - Preferences
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Preferences retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '401':
+          description: Unauthorized
+
+    put:
+      summary: Update user preferences
+      description: Update user's preferences and settings
+      tags:
+        - Preferences
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePreferencesRequest'
+      responses:
+        '200':
+          description: Preferences updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+
+  /api/v1/user/progress:
+    get:
+      summary: Get user progress
+      description: Retrieve learning progress across all chapters
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: moduleId
+          in: query
+          schema:
+            type: string
+          description: Filter by module ID
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [not-started, in-progress, completed]
+          description: Filter by status
+      responses:
+        '200':
+          description: Progress retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResponse'
+        '401':
+          description: Unauthorized
+
+    post:
+      summary: Update chapter progress
+      description: Record progress for a specific chapter
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProgressRequest'
+      responses:
+        '200':
+          description: Progress updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterProgress'
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+
+components:
+  schemas:
+    SessionResponse:
+      type: object
+      required:
+        - user
+        - expiresAt
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        expiresAt:
+          type: string
+          format: date-time
+
+    UserProfile:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - authProvider
+        - onboardingCompleted
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        authProvider:
+          type: string
+          enum: [google, github, email]
+        onboardingCompleted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+
+    OnboardingRequest:
+      type: object
+      required:
+        - skillLevel
+        - learningGoals
+      properties:
+        skillLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        learningGoals:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+          example: ["Build humanoid robot", "Master ROS 2", "Learn NVIDIA Isaac"]
+        preferredLanguage:
+          type: string
+          enum: [en, ur]
+          default: en
+
+    UserPreferences:
+      type: object
+      required:
+        - userId
+        - skillLevel
+        - learningGoals
+        - preferredLanguage
+        - notificationsEnabled
+        - themePreference
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        skillLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        learningGoals:
+          type: array
+          items:
+            type: string
+        preferredLanguage:
+          type: string
+          enum: [en, ur]
+        notificationsEnabled:
+          type: boolean
+        themePreference:
+          type: string
+          enum: [light, dark, auto]
+        updatedAt:
+          type: string
+          format: date-time
+
+    UpdatePreferencesRequest:
+      type: object
+      properties:
+        skillLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        learningGoals:
+          type: array
+          items:
+            type: string
+        preferredLanguage:
+          type: string
+          enum: [en, ur]
+        notificationsEnabled:
+          type: boolean
+        themePreference:
+          type: string
+          enum: [light, dark, auto]
+
+    ProgressResponse:
+      type: object
+      required:
+        - userId
+        - progress
+        - summary
+      properties:
+        userId:
+          type: string
+          format: uuid
+        progress:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChapterProgress'
+        summary:
+          $ref: '#/components/schemas/ProgressSummary'
+
+    ChapterProgress:
+      type: object
+      required:
+        - id
+        - userId
+        - chapterId
+        - moduleId
+        - status
+        - progressPercent
+        - lastAccessedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        chapterId:
+          type: string
+        moduleId:
+          type: string
+        status:
+          type: string
+          enum: [not-started, in-progress, completed]
+        progressPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        timeSpentMinutes:
+          type: integer
+          minimum: 0
+        lastAccessedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        bookmarked:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+
+    UpdateProgressRequest:
+      type: object
+      required:
+        - chapterId
+      properties:
+        chapterId:
+          type: string
+        moduleId:
+          type: string
+        status:
+          type: string
+          enum: [not-started, in-progress, completed]
+        progressPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        timeSpentMinutes:
+          type: integer
+          minimum: 0
+        bookmarked:
+          type: boolean
+        notes:
+          type: string
+          nullable: true
+
+    ProgressSummary:
+      type: object
+      required:
+        - totalChapters
+        - completedChapters
+        - inProgressChapters
+        - completionRate
+      properties:
+        totalChapters:
+          type: integer
+        completedChapters:
+          type: integer
+        inProgressChapters:
+          type: integer
+        notStartedChapters:
+          type: integer
+        completionRate:
+          type: number
+          format: float
+          description: Completion percentage (0-100)
+        totalTimeSpentMinutes:
+          type: integer
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          nullable: true
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from better-auth
+
+security:
+  - BearerAuth: []

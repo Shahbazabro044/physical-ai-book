@@ -1,0 +1,242 @@
+openapi: 3.1.0
+info:
+  title: Physical AI Platform - Translation API
+  version: 1.0.0
+  description: |
+    Content translation API supporting Urdu translation for educational platform.
+    Caches translations to reduce API costs.
+
+servers:
+  - url: https://api.phusical-ai.vercel.app
+    description: Production (Vercel)
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: Translation
+    description: Content translation endpoints
+
+paths:
+  /api/v1/translate/chapter:
+    post:
+      summary: Translate chapter content
+      description: |
+        Translate a full chapter to Urdu. Uses caching to avoid re-translating unchanged content.
+      tags:
+        - Translation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateChapterRequest'
+      responses:
+        '200':
+          description: Translation successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateChapterResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/translate/text:
+    post:
+      summary: Translate text snippet
+      description: |
+        Translate a small text snippet (e.g., selected text) to Urdu.
+      tags:
+        - Translation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranslateTextRequest'
+      responses:
+        '200':
+          description: Translation successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranslateTextResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/translate/cache-status/{chapterId}:
+    get:
+      summary: Check translation cache status
+      description: Verify if a chapter has cached translation
+      tags:
+        - Translation
+      parameters:
+        - name: chapterId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Chapter ID
+          example: "module-01-ros2/chapter-01-introduction"
+        - name: targetLang
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ur]
+          description: Target language code
+      responses:
+        '200':
+          description: Cache status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CacheStatusResponse'
+
+components:
+  schemas:
+    TranslateChapterRequest:
+      type: object
+      required:
+        - chapterId
+        - content
+        - targetLang
+      properties:
+        chapterId:
+          type: string
+          description: Chapter ID for caching
+          example: "module-01-ros2/chapter-01-introduction"
+        content:
+          type: string
+          description: Markdown content to translate
+        targetLang:
+          type: string
+          enum: [ur]
+          description: Target language code (currently only Urdu)
+        sourceLang:
+          type: string
+          default: en
+          enum: [en]
+          description: Source language code
+        preserveFormatting:
+          type: boolean
+          default: true
+          description: Preserve markdown formatting
+
+    TranslateChapterResponse:
+      type: object
+      required:
+        - chapterId
+        - translatedContent
+        - targetLang
+        - cached
+        - timestamp
+      properties:
+        chapterId:
+          type: string
+        translatedContent:
+          type: string
+          description: Translated markdown content
+        targetLang:
+          type: string
+        cached:
+          type: boolean
+          description: Whether translation was served from cache
+        timestamp:
+          type: string
+          format: date-time
+
+    TranslateTextRequest:
+      type: object
+      required:
+        - text
+        - targetLang
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Text to translate
+        targetLang:
+          type: string
+          enum: [ur]
+        sourceLang:
+          type: string
+          default: en
+          enum: [en]
+
+    TranslateTextResponse:
+      type: object
+      required:
+        - originalText
+        - translatedText
+        - targetLang
+        - timestamp
+      properties:
+        originalText:
+          type: string
+        translatedText:
+          type: string
+        targetLang:
+          type: string
+        sourceLang:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    CacheStatusResponse:
+      type: object
+      required:
+        - chapterId
+        - cached
+        - targetLang
+      properties:
+        chapterId:
+          type: string
+        cached:
+          type: boolean
+        targetLang:
+          type: string
+        lastUpdated:
+          type: string
+          format: date-time
+          nullable: true
+          description: When translation was cached (if cached)
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          nullable: true
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - BearerAuth: []
+  - {}  # Allow anonymous access
