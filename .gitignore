@@ -37,8 +37,9 @@ coverage/
 
 # Backend Python
 backend/venv/
-backend/__pycache__/
-backend/*.pyc
+__pycache__/
+*.pyc
+*.pyo
 backend/.env
 *.egg-info/
 dist/
